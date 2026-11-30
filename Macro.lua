@@ -1,6 +1,10 @@
--- The "Skin Target" macro: targets the nearest one of the beast you picked. Made only when you ask for it
--- (the window's Target macro button, or /skin macro), then kept on the beast you pick, out of combat.
--- No other macro, no key binds.
+-- The "Skin Target" macro. A live enemy you've already targeted stays your target; otherwise (no target, a corpse,
+-- a friend) it targets the nearest one of the beast you picked, and if that's a corpse (/targetexact takes dead
+-- ones too) it drops it and takes the nearest live enemy (/targetenemy). Then a skull over the target, your pet
+-- at it, and your own attack (M.AttackLine). /tm 8 sets the skull (only /tm !8 toggles); only a macro can set raid markers, the game refuses an addon's
+-- own call. Made only when you ask for it (the window's Target macro button, or /skin macro),
+-- then kept on the beast you pick, out of combat. No other macro, no key binds.
+-- (No arrow to the targeted beast: the game gives addons no position for an NPC.)
 
 local _, ns = ...
 
@@ -15,10 +19,23 @@ local function MacroIcon()
   return (type(id) == "number" and id > 0) and id or 134400
 end
 
+-- Your own attack: a hunter's Auto Shot ("!" so a second press never turns it off; the macro casts no shot, so
+-- Forever's "shot needs a second press after Auto Shot" trap doesn't apply), else melee (/startattack).
+function M.AttackLine()
+  local _, class = Try(UnitClass, "player")
+  if class == "HUNTER" then
+    local name = C_Spell and C_Spell.GetSpellName and Try(C_Spell.GetSpellName, 75)
+    return "/cast [@target,harm,nodead] !" .. (type(name) == "string" and name or "Auto Shot")
+  end
+  return "/startattack [@target,harm,nodead]"
+end
+
 function M.Body()
   local b = ns.Target and ns.Target()
   if not b then return nil end
-  return "/cleartarget\n/targetexact " .. b.name
+  return "/cleartarget [dead][help]\n/targetexact [noexists] " .. b.name
+    .. "\n/cleartarget [dead]\n/targetenemy [noexists]\n/tm [@target,harm,nodead] 8\n/petattack [@target,harm,nodead]\n"
+    .. M.AttackLine()
 end
 
 local macrosLoaded = false

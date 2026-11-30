@@ -19,7 +19,7 @@ The top three per hour and per kill are gold; the top three for XP an hour are b
 
 Hover a beast for the full breakdown: each item's chance and price, the Skinning it needs, where its best spot is and the way there.
 
-**Click a beast to hunt it.** Its spawn points and its three best spots go on your world map and minimap (OpenMap too). Shift-click it, or press "Arrow to spot", for an arrow there. The "Target macro" button makes a "Skin Target" macro that targets the nearest one of the beast you're hunting.
+**Click a beast to hunt it.** Its spawn points and its three best spots go on your world map and minimap (OpenMap too). Shift-click it, or press "Arrow to spot", for an arrow there. The "Target macro" button makes a "Skin Target" macro: it keeps a live enemy you've already targeted, otherwise it targets the nearest one of the beast you're hunting (or the nearest live enemy, if that's a corpse). Then it puts a skull over the target, sends your pet at it and starts your own attack (Auto Shot for a hunter, melee otherwise).
 
 **Quests:** a beast with a quest you can still do for it has the yellow quest-giver **!** on its icon: full yellow when you can pick it up now (or have it), grey when you need a level or an earlier quest first. A line under the header counts them. Click the ! for a step-by-step guide beside the list: earlier quests in the chain, picking it up, the kills, handing in. Steps tick themselves off, and a click on one points the arrow there.
 
