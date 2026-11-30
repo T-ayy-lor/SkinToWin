@@ -2,7 +2,7 @@
 -- and the pins share.
 --
 -- Only the picked beast gets pins: every spawn point (zone map and minimap; OpenMap shows them too), edged
--- in its level color for you, plus its three best hunting spots (most spawns within 150 yd), numbered,
+-- in its level color for you, plus its three best hunting spots (most beasts within 150 yd), numbered,
 -- shown on the continent map too. Click a pin: an arrow there (ForeverDungeonJournal's when installed,
 -- else TomTom's, stop by stop); click again to stop.
 --
@@ -277,8 +277,21 @@ function ns.BeastTip(tip, b, place)
   local worth, lines = B.Worth(b, skill)
   tip:AddDoubleLine("A kill is worth about", ns.Coins(worth), 1, 0.82, 0, 1, 1, 1)
   local spot = B.Spot(b.npc)
-  if spot > 0 then
-    tip:AddDoubleLine("A round of its best spot (" .. spot .. " spawns)", ns.Coins(worth * spot), 1, 0.82, 0, 1, 1, 1)
+  local kph, how = B.KillsPerHour(b, level, spot)
+  if kph > 0 then
+    tip:AddDoubleLine("An hour at its best spot" .. (how.from == "yours" and "" or " (estimate)"), ns.Coins(worth * kph), 1, 0.82, 0, 1, 1, 1)
+    local why
+    if how.from == "yours" then
+      why = string.format("About %d kills an hour: your own %d timed kills of it, %d s each.", math.floor(kph + 0.5), how.kills, math.floor(how.cycle + 0.5))
+    elseif how.capped then
+      why = string.format("About %d kills an hour: its %d beasts there each respawn about every %d min, so that's the most.", math.floor(kph + 0.5), spot, math.floor(B.RESPAWN / 60))
+    elseif how.from == "pace" then
+      why = string.format("About %d kills an hour: your pace, %d s a kill at its level.", math.floor(kph + 0.5), math.floor(how.cycle + 0.5))
+    else
+      why = string.format("About %d kills an hour: about %d s to kill, loot and skin one, %d s walking to the next (rough until you've timed 10 kills).",
+        math.floor(kph + 0.5), math.floor(how.cycle - how.walk + 0.5), math.floor(how.walk + 0.5))
+    end
+    tip:AddLine(why, 0.6, 0.6, 0.6, true)
   end
   tip:AddLine("Each item: chance x what one is likely worth (an auction price counts as often as postings sell).", 0.6, 0.6, 0.6, true)
   for i, l in ipairs(lines) do
@@ -304,7 +317,7 @@ function ns.BeastTip(tip, b, place)
   end
   local xp, xpFrom = B.XP(b, level)
   tip:AddDoubleLine("XP a kill", xp > 0 and Thousands(xp) or "none (grey)", 1, 0.82, 0, 0.6, 0.8, 1)
-  if xp > 0 and spot > 0 then tip:AddDoubleLine("XP a round", Thousands(xp * spot), 1, 0.82, 0, 0.6, 0.8, 1) end
+  if xp > 0 and kph > 0 then tip:AddDoubleLine("XP an hour", Thousands(xp * kph), 1, 0.82, 0, 0.6, 0.8, 1) end
   if xpFrom == "formula" and xp > 0 then
     tip:AddLine("Classic's XP formula: an estimate until you've killed one at this level.", 0.6, 0.6, 0.6, true)
   end
@@ -328,7 +341,7 @@ function ns.BeastTip(tip, b, place)
   local spot = place or (spawns > 0 and ns.BestSpot(b)) or nil
   if spot then
     tip:AddLine(" ")
-    if not place then tip:AddLine("Best spot: " .. ns.PlaceText(spot) .. " (" .. spot.count .. " spawns within " .. B.RADIUS .. " yd)", 1, 1, 1, true) end
+    if not place then tip:AddLine("Best spot: " .. ns.PlaceText(spot) .. " (" .. spot.count .. " beasts within " .. B.RADIUS .. " yd)", 1, 1, 1, true) end
     ns.WayLines(tip, spot)
   end
 end
@@ -364,7 +377,7 @@ local function NewPin(size, spot)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if self.spot then
       GameTooltip:AddLine("Spot " .. self.spot.rank .. ": " .. self.spot.count .. " " .. self.beast.name
-        .. " spawns within " .. B.RADIUS .. " yd", 1, 0.82, 0, true)
+        .. "s within " .. B.RADIUS .. " yd", 1, 0.82, 0, true)
       GameTooltip:AddLine("Spawn points, not live beasts: how many are up depends on respawns and other players.", 0.7, 0.7, 0.7, true)
       GameTooltip:AddLine(" ")
     end
@@ -459,14 +472,14 @@ local function ButtonTip(tip)
     tip:AddLine("No beast picked: open the list and click one.", 0.8, 0.8, 0.8, true)
   end
   local opts = ns.ListOptions and ns.ListOptions() or {}
-  opts.sort = "round"
+  opts.sort = "hour"
   local rows = B.Rows(opts)
   if #rows > 0 then
     tip:AddLine(" ")
-    tip:AddLine("Best a round near your level (kill worth x spawns at its best spot):", 1, 0.82, 0, true)
+    tip:AddLine("Best an hour near your level (estimates):", 1, 0.82, 0, true)
     for i = 1, math.min(3, #rows) do
       local row = rows[i]
-      tip:AddDoubleLine(row.beast.name .. " (" .. ns.LevelText(row.beast) .. ", " .. row.spot .. " spawns)", ns.Coins(row.round), 1, 1, 1, 1, 1, 1)
+      tip:AddDoubleLine(row.beast.name .. " (" .. ns.LevelText(row.beast) .. ")", ns.Coins(row.hour), 1, 1, 1, 1, 1, 1)
     end
   end
   tip:AddLine(" ")

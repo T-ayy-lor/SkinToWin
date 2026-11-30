@@ -3,7 +3,8 @@
 -- on record, the list uses your numbers instead of Wowhead's.
 --
 --   SkinToWinDB.kills[npc] = { name, kills, looted, skinned, loot = { [item] = n },
---     skin = { [item] = n }, xp = { [your level] = { total, kills } } }
+--     skin = { [item] = n }, xp = { [your level] = { total, kills } }, pace = { seconds, gaps } }
+--   SkinToWinDB.pace = { seconds, gaps }: your time from one kill to the next, all beasts together
 --
 -- No world BoEs are recorded: armor, weapons, recipes, quest items and anything green or better from a
 -- corpse (a skin is recorded whatever its quality).
@@ -160,6 +161,12 @@ function Rec.ParseXP(text)
   return name, math.max(0, xp)
 end
 
+-- Your pace: the time from one kill to the next, when it's under Rec.PACE_GAP (longer is a break, a trip
+-- or a fight elsewhere). Kept for all beasts together (SkinToWinDB.pace = { seconds, gaps }) and, when both
+-- kills were the same beast, for that beast (kills[npc].pace).
+Rec.PACE_GAP = 180
+local lastKillAt, lastKillNpc
+
 function Rec.OnXP(text)
   if not ns.Plain(text) then return end
   local name, xp = Rec.ParseXP(text)
@@ -168,6 +175,17 @@ function Rec.OnXP(text)
   if not npc then return end
   local k = Entry(npc, name)
   k.kills = k.kills + 1
+  local now = GetTime and GetTime() or 0
+  if lastKillAt and now - lastKillAt > 0 and now - lastKillAt <= Rec.PACE_GAP then
+    local gap = now - lastKillAt
+    ns.db.pace = type(ns.db.pace) == "table" and ns.db.pace or { 0, 0 }
+    ns.db.pace[1], ns.db.pace[2] = ns.db.pace[1] + gap, ns.db.pace[2] + 1
+    if lastKillNpc == npc then
+      k.pace = type(k.pace) == "table" and k.pace or { 0, 0 }
+      k.pace[1], k.pace[2] = k.pace[1] + gap, k.pace[2] + 1
+    end
+  end
+  lastKillAt, lastKillNpc = now, npc
   local level = tonumber((Try(UnitLevel, "player")))
   if level and xp > 0 then
     local t = k.xp[level] or { 0, 0 }

@@ -23,7 +23,15 @@ local B = {}
 ns.Beasts = B
 
 B.OWN_MIN = 30        -- your own record is used once it has this many kills (or skins)
-B.RADIUS = 150        -- yards: spawns this close to a spot's middle count toward it
+B.RADIUS = 150        -- yards: beasts this close to a spot's middle count toward it
+B.MERGE = 25          -- yards: QuestieDB points closer than this are one beast seen in two places
+-- Kills an hour (rough, until your own pace is known; Record.lua measures it):
+B.KILL_TIME = 30      -- seconds to kill, loot and skin a beast of your level
+B.PER_LEVEL_UP = 0.08 -- each level it's above you: that much longer
+B.PER_LEVEL_DOWN = 0.05 -- each level below: that much quicker (never under half)
+B.ELITE_TIME = 3      -- an elite takes this many times as long
+B.RUN_SPEED = 7       -- yards a second, on foot
+B.RESPAWN = 300       -- seconds for a killed beast to come back (Classic's usual 5 minutes; Forever's unconfirmed)
 B.GROUNDS = 3
 B.AH_CUT = 0.05
 B.UNKNOWN_RATE = 0.5
@@ -399,14 +407,47 @@ local function Near(a, b, r)
   return dx * dx + dy * dy <= r * r
 end
 
--- Spawn points within B.RADIUS of each one, found through a grid of B.RADIUS-sized cells (only the 3 x 3
--- cells around a point can hold its neighbours), so every beast in the list can be worked out quickly.
+-- QuestieDB's points are where a beast has been seen, so one beast that wanders is often several points
+-- a few yards apart. Points closer than B.MERGE yards are taken as one beast (the first stands for it).
+local beastCache = {}
+function B.Standing(npc)
+  if beastCache[npc] then return beastCache[npc] end
+  local m = B.MERGE
+  local cells, out = {}, {}
+  for _, p in ipairs(B.Places(npc)) do
+    local c, x, y = World(p)
+    if c then
+      local cx, cy = math.floor(x / m), math.floor(y / m)
+      local near = false
+      for dx = -1, 1 do
+        for dy = -1, 1 do
+          for _, q in ipairs(cells[c .. ":" .. (cx + dx) .. ":" .. (cy + dy)] or {}) do
+            if Near(p, q, m) then near = true break end
+          end
+          if near then break end
+        end
+        if near then break end
+      end
+      if not near then
+        local key = c .. ":" .. cx .. ":" .. cy
+        cells[key] = cells[key] or {}
+        table.insert(cells[key], p)
+        out[#out + 1] = p
+      end
+    end
+  end
+  if B.Ready() then beastCache[npc] = out end
+  return out
+end
+
+-- Beasts (merged points) within B.RADIUS of each one, found through a grid of B.RADIUS-sized cells (only the
+-- 3 x 3 cells around a point can hold its neighbours), so every beast in the list can be worked out quickly.
 local groundCache = {}
 function B.Grounds(npc)
   if groundCache[npc] then return groundCache[npc] end
   local points, cells = {}, {}
   local r = B.RADIUS
-  for _, p in ipairs(B.Places(npc)) do
+  for _, p in ipairs(B.Standing(npc)) do
     local c, x, y = World(p)
     if c then
       points[#points + 1] = p
@@ -484,13 +525,59 @@ end
 -- The list
 ----------------------------------------------------------------------
 
-B.SORTS = { "round", "profit", "xp", "level", "spot" }
-B.SORT_NAME = { round = "Per round", profit = "A kill", xp = "XP", level = "Level", spot = "Spot" }
+B.SORTS = { "hour", "profit", "xp", "level", "spot" }
+B.SORT_NAME = { hour = "Per hour", profit = "A kill", xp = "XP", level = "Level", spot = "Spot" }
+B.PACE_MIN = 10       -- kills of your own timed before your pace is used
 
--- How many spawn points stand within B.RADIUS of the beast's best spot (0 when QuestieDB has none).
+-- How many beasts stand within B.RADIUS of the beast's best spot (0 when QuestieDB has none).
 function B.Spot(npc)
   local g = B.Grounds(npc)[1]
   return g and g.count or 0
+end
+
+-- Your pace: seconds from one kill to the next while farming, all beasts together (Record.lua times the XP
+-- messages: gaps under 3 minutes). It includes walking, looting, skinning, eating and drinking.
+function B.Pace()
+  local p = ns.db and ns.db.pace
+  if type(p) == "table" and (p[2] or 0) >= B.PACE_MIN then return p[1] / p[2], p[2] end
+  return nil
+end
+
+local function LevelFactor(beast, level)
+  local d = (beast.min + beast.max) / 2 - level
+  local f = d > 0 and (1 + B.PER_LEVEL_UP * d) or math.max(0.5, 1 + B.PER_LEVEL_DOWN * d)
+  if beast.elite then f = f * B.ELITE_TIME end
+  return f
+end
+
+-- Kills an hour at the beast's best spot, and how that was worked out:
+--   { from = "yours" (this beast's own timed kills) | "pace" (your pace, by level) | "estimate",
+--     cycle = seconds a kill, walk = seconds between beasts, cap = most kills an hour respawns allow, capped }
+-- The cap: the spot's beasts each come back every B.RESPAWN seconds, so no more than spot x 3600 / RESPAWN.
+function B.KillsPerHour(beast, level, spot)
+  spot = spot or B.Spot(beast.npc)
+  local own = Own(beast.npc)
+  local p = own and own.pace
+  if type(p) == "table" and (p[2] or 0) >= B.PACE_MIN then
+    local sec = p[1] / p[2]
+    return 3600 / sec, { from = "yours", cycle = sec, kills = p[2] }
+  end
+  if spot <= 0 then return 0, { from = "none" } end
+  local f = LevelFactor(beast, level)
+  local pace = B.Pace()
+  local cycle, walk, from
+  if pace then
+    cycle, walk, from = pace * f, 0, "pace"
+  else
+    -- walking: about the spacing of the spot's beasts
+    walk = math.sqrt(math.pi * B.RADIUS * B.RADIUS / spot) / B.RUN_SPEED
+    cycle, from = B.KILL_TIME * f + walk, "estimate"
+  end
+  local kph = 3600 / cycle
+  local cap = spot * 3600 / B.RESPAWN
+  local capped = kph > cap
+  if capped then kph = cap end
+  return kph, { from = from, cycle = cycle, walk = walk, cap = cap, capped = capped }
 end
 
 -- opts: level, skill, over (levels above yours, default 3), elites (rares and elites), unskinnable (ones you can't skin yet),
@@ -510,24 +597,25 @@ function B.Rows(opts)
       local worth, lines = B.Worth(b, skill)
       local xp, xpFrom = B.XP(b, level)
       local spot = B.Spot(b.npc)
-      -- a round: every spawn at its best spot killed once
+      local kph, how = B.KillsPerHour(b, level, spot)
       rows[#rows + 1] = { beast = b, worth = worth, lines = lines, xp = xp, xpFrom = xpFrom,
-        spawns = #B.Places(b.npc), spot = spot, round = worth * spot, xpRound = xp * spot, canSkin = can }
+        spawns = #B.Places(b.npc), spot = spot, kph = kph, how = how, hour = worth * kph, xpHour = xp * kph,
+        canSkin = can }
     end
   end
-  local key = opts.sort or "round"
+  local key = opts.sort or "hour"
   table.sort(rows, function(a, b)
     local x, y
-    if key == "xp" then x, y = a.xp, b.xp
+    if key == "xp" then x, y = a.xpHour, b.xpHour
     elseif key == "level" then x, y = a.beast.max, b.beast.max
     elseif key == "spot" then x, y = a.spot, b.spot
     elseif key == "profit" then x, y = a.worth, b.worth
-    else x, y = a.round, b.round end
+    else x, y = a.hour, b.hour end
     if x ~= y then return x > y end
     if a.worth ~= b.worth then return a.worth > b.worth end
     return a.beast.npc < b.beast.npc
   end)
-  -- The best few, marked for the window: a round's worth (gold), a kill's worth, XP a round (blue).
+  -- The best few, marked for the window: gold an hour (gold), a kill's worth, XP an hour (blue).
   local function Mark(field, flag)
     local sorted = {}
     for i, r in ipairs(rows) do sorted[i] = r end
@@ -536,13 +624,13 @@ function B.Rows(opts)
       if sorted[i][field] > 0 then sorted[i][flag] = i end
     end
   end
-  Mark("round", "topRound")
+  Mark("hour", "topHour")
   Mark("worth", "topWorth")
-  Mark("xpRound", "topXP")
+  Mark("xpHour", "topXP")
   return rows, low, high
 end
 
 function B.Reset()
-  places, groundCache, sharedCache, zoneNames = {}, {}, {}, {}
+  places, groundCache, sharedCache, zoneNames, beastCache = {}, {}, {}, {}, {}
   B.ResetPrices()
 end

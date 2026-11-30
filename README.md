@@ -1,6 +1,6 @@
 # Skin to Win
 
-An addon for **World of Warcraft: Forever** for anyone who likes to kill and skin beasts for XP and gold. It lists every skinnable beast in your level range, ranked by what clearing its best spot is likely worth, and puts the one you pick on your map.
+An addon for **World of Warcraft: Forever** for anyone who likes to kill and skin beasts for XP and gold. It lists every skinnable beast in your level range, ranked by the gold an hour it's likely worth, and puts the one you pick on your map.
 
 ## Usage
 
@@ -8,20 +8,22 @@ Click the minimap button or type `/skin` to open the list. It shows every skinna
 
 Each row shows:
 
-- **Per round**: what one sweep of the beast's best spot is likely worth (a kill's worth times the spawn points within 150 yards of that spot). This is the default ranking: a dense pack of decent beasts beats a rich one you have to run between.
+- **Per hour**: gold an hour at the beast's best spot, a kill's worth times the kills you'd likely make in an hour. This is the default ranking.
 - **A kill**: every skin and every drop at its chance, priced at your auction house (after the cut, and only as often as it actually sells) or at the vendor, whichever pays more. World drops (gear, recipes, bags, potions) aren't counted.
-- **XP** a kill at your level.
-- **Spot**: spawn points within 150 yards of its best spot.
+- **XP/h**: XP an hour at its best spot.
+- **Spot**: how many of the beast stand within 150 yards of its best spot.
 
-The top three per round and per kill are gold; the top three for XP a round are blue. You can rank by any of them, or by level. Rares, elites and beasts your Skinning is too low for are hidden unless you tick them.
+Kills an hour start as an estimate: about 30 seconds to kill, loot and skin a beast your level (longer for higher levels), plus the walk to the next one, and never more than the spot's beasts can respawn. Once you've killed a few, the addon uses your own pace instead. A **~** marks an estimate.
+
+The top three per hour and per kill are gold; the top three for XP an hour are blue. You can rank by any of them, or by level. Rares, elites and beasts your Skinning is too low for are hidden unless you tick them.
 
 Hover a beast for the full breakdown: each item's chance and price, the Skinning it needs, where its best spot is and the way there.
 
 **Click a beast to hunt it.** Its spawn points and its three best spots go on your world map and minimap (OpenMap too). Shift-click it, or press "Arrow to spot", for an arrow there. The "Target macro" button makes a "Skin Target" macro that targets the nearest one of the beast you're hunting.
 
-**Quests:** a beast with a quest you can still do for it has a **!** on its icon: gold when you can pick it up now (or have it), grey when you need a level or an earlier quest first. Click the ! for a step-by-step guide beside the list: earlier quests in the chain, picking it up, the kills, handing in. Steps tick themselves off, and a click on one points the arrow there.
+**Quests:** a beast with a quest you can still do for it has the yellow quest-giver **!** on its icon: full yellow when you can pick it up now (or have it), grey when you need a level or an earlier quest first. A line under the header counts them. Click the ! for a step-by-step guide beside the list: earlier quests in the chain, picking it up, the kills, handing in. Steps tick themselves off, and a click on one points the arrow there.
 
-**Your own numbers:** the addon notes the beasts you kill, loot and skin, and the XP they give. Once you've killed or skinned 30 of a beast, its chances come from your own kills instead of the built-in data, and its XP from what you actually got.
+**Your own numbers:** the addon notes the beasts you kill, loot and skin, the XP they give, and how long you take from one kill to the next. After 10 timed kills it uses your own pace; after 30 kills or skins of a beast, its chances come from your own kills instead of the built-in data, and its XP from what you actually got.
 
 - Right-click the minimap button to show or hide the map pins.
 - `/skin pins`, `/skin macro`, `/skin go` (arrow to the best spot).

@@ -87,13 +87,23 @@ function Q.Start()
   if started then return end
   local lib = Lib()
   if not (lib and lib.Quest.GetAllIds) then return end
-  started = true
   local ids = Try(lib.Quest.GetAllIds) or {}
+  if #ids == 0 then return end -- not loaded yet: the next call tries again
+  started = true
+  Q.total, Q.done, Q.failed = #ids, 0, 0
   local i = 1
   local function Step()
     local stop = math.min(#ids, i + Q.PER_STEP - 1)
-    for j = i, stop do IndexQuest(lib, ids[j]) end
+    for j = i, stop do
+      -- one quest QuestieDB stores oddly is skipped, never the rest
+      local ok, err = pcall(IndexQuest, lib, ids[j])
+      if not ok then
+        Q.failed = Q.failed + 1
+        if Q.failed <= 3 then ns.Error("quest " .. tostring(ids[j]), err) end
+      end
+    end
     i = stop + 1
+    Q.done = math.min(#ids, stop)
     if i > #ids then
       ready = true
       dropsOf = {}
@@ -103,7 +113,7 @@ function Q.Start()
   end
   if C_Timer and C_Timer.After and not Q.syncForTests then
     local function Tick()
-      if not ns.Run("quest index", Step) then return end
+      ns.Run("quest index", Step)
       if not ready then C_Timer.After(0, Tick) end
     end
     C_Timer.After(0, Tick)

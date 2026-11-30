@@ -11,7 +11,7 @@ local _, ns = ...
 local Try = ns.Try
 local B = ns.Beasts
 
-local WIDTH, HEIGHT = 680, 520
+local WIDTH, HEIGHT = 680, 534
 local ROW_WIDTH = WIDTH - 66
 local ROW_HEIGHT = 34
 local COL_ROUND, COL_PROFIT, COL_XP, COL_SPOT = 80, 66, 46, 36
@@ -33,7 +33,7 @@ end
 
 function ns.ListOptions()
   local p = Prefs()
-  return { sort = (p.sort and B.SORT_NAME[p.sort]) and p.sort or "round", over = p.over or 3, elites = p.elites and true or false,
+  return { sort = (p.sort and B.SORT_NAME[p.sort]) and p.sort or "hour", over = p.over or 3, elites = p.elites and true or false,
     unskinnable = p.unskinnable and true or false }
 end
 
@@ -153,15 +153,15 @@ local function NewRow(parent)
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(26, 26)
   row.icon:SetPoint("TOPLEFT", 2, -4)
-  -- The quest mark on the icon's corner: click it for the quest guide.
+  -- The quest mark on the icon's corner, the game's own quest-giver "!": click it for the quest guide.
   local mark = CreateFrame("Button", nil, row)
-  mark:SetSize(16, 20)
-  mark:SetPoint("TOPLEFT", 18, 1)
+  mark:SetSize(20, 20)
+  mark:SetPoint("TOPLEFT", 14, 2)
   if mark.SetFrameLevel and row.GetFrameLevel then mark:SetFrameLevel((row:GetFrameLevel() or 1) + 2) end
   if mark.RegisterForClicks then mark:RegisterForClicks("LeftButtonUp") end
-  mark.text = mark:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-  mark.text:SetPoint("CENTER", 0, 0)
-  mark.text:SetText("!")
+  mark.icon = mark:CreateTexture(nil, "OVERLAY")
+  mark.icon:SetAllPoints()
+  mark.icon:SetTexture([[Interface\GossipFrame\AvailableQuestIcon]])
   mark:SetScript("OnClick", function(self)
     local r = self:GetParent().row
     if r then ns.QuestGuide.Open(r.beast.npc) end
@@ -203,7 +203,7 @@ local function NewRow(parent)
   row.spot = Col("GameFontHighlightSmall", R_SPOT, COL_SPOT)
   row.xp = Col("GameFontHighlightSmall", R_XP, COL_XP)
   row.profit = Col("GameFontHighlightSmall", R_PROFIT, COL_PROFIT)
-  row.round = Col("GameFontHighlight", R_ROUND, COL_ROUND)
+  row.hour = Col("GameFontHighlight", R_ROUND, COL_ROUND)
   return row
 end
 
@@ -216,17 +216,22 @@ local function FillRow(row, r, picked)
   row.name:SetText(b.name .. "  |cffbbbbbb" .. ns.LevelText(b) .. "|r")
   row.name:SetTextColor(cr, cg, cb)
   row.sub:SetText(Summary(r))
-  row.round:SetText(r.spot > 0 and ns.Coins(r.round) or "|cff888888?|r")
-  if r.topRound then row.round:SetTextColor(1, 0.82, 0) else row.round:SetTextColor(1, 1, 1) end
+  local est = (r.how and r.how.from ~= "yours") and "|cff888888~|r" or ""
+  row.hour:SetText(r.kph > 0 and (est .. ns.Coins(r.hour)) or "|cff888888?|r")
+  if r.topHour then row.hour:SetTextColor(1, 0.82, 0) else row.hour:SetTextColor(1, 1, 1) end
   row.profit:SetText(ns.Coins(r.worth))
   if r.topWorth then row.profit:SetTextColor(1, 0.82, 0) else row.profit:SetTextColor(0.85, 0.85, 0.85) end
-  row.xp:SetText(r.xp > 0 and (Thousands(r.xp) .. (r.xpFrom == "yours" and "" or "|cff888888*|r")) or "|cff888888grey|r")
+  local xph = r.xpHour or 0
+  local xpText = xph >= 10000 and string.format("%.1fk", xph / 1000) or Thousands(xph)
+  row.xp:SetText(r.xp <= 0 and "|cff888888grey|r" or (r.kph <= 0 and "|cff888888?|r")
+    or (xpText .. (r.xpFrom == "yours" and "" or "|cff888888*|r")))
   if r.topXP then row.xp:SetTextColor(0.4, 0.75, 1) else row.xp:SetTextColor(0.85, 0.85, 0.85) end
   row.spot:SetText(r.spot > 0 and tostring(r.spot) or "|cff888888?|r")
   if picked then row.picked:Show() else row.picked:Hide() end
   local q = ns.Quests.Mark(b.npc)
   if q then
-    if q == "now" then row.mark.text:SetTextColor(1, 0.82, 0) else row.mark.text:SetTextColor(0.55, 0.55, 0.55) end
+    row.mark.icon:SetDesaturated(q ~= "now")
+    row.mark.icon:SetAlpha(q == "now" and 1 or 0.6)
     row.mark:Show()
   else
     row.mark:Hide()
@@ -301,23 +306,28 @@ local function Build()
   frame.prices:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
   frame.prices:SetJustifyH("LEFT")
   frame.prices:SetTextColor(0.7, 0.7, 0.7)
+  frame.quests = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  frame.quests:SetPoint("TOPLEFT", 64, -60)
+  frame.quests:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
+  frame.quests:SetJustifyH("LEFT")
+  frame.quests:SetTextColor(1, 0.82, 0)
 
   -- Sort buttons
   local label = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  label:SetPoint("TOPLEFT", 16, -72)
+  label:SetPoint("TOPLEFT", 16, -86)
   label:SetText("Rank by:")
   frame.sorts = {}
   local x = 64
   for _, key in ipairs(B.SORTS) do
     local b = SmallButton(frame, B.SORT_NAME[key], 70)
-    b:SetPoint("TOPLEFT", x, -68)
+    b:SetPoint("TOPLEFT", x, -82)
     b:SetScript("OnClick", function() SetPref("sort", key) end)
     Tip(b, "Rank by " .. B.SORT_NAME[key]:lower(), ({
-      round = "What one round of its best spot is likely worth: a kill's worth times the spawn points within 150 yd of that spot. Dense packs of decent beasts beat scattered rich ones: the closest thing to gold an hour.",
+      hour = "Gold an hour at its best spot: a kill's worth times kills an hour. Kills an hour: your own pace with this beast once you've timed 10 kills, else your pace overall (or 30 s a kill) longer for higher levels, plus the walk between its beasts, and never more than its beasts can respawn (each every 5 minutes). ~ = an estimate.",
       profit = "What a kill is likely worth: every skin and drop (no world BoEs) at its chance, at your auction house's price after the cut, or the vendor's when that pays more.",
-      xp = "XP a kill at your level. A * means Classic's formula (an estimate); without it, what you got yourself. The three best for XP a round are in blue.",
+      xp = "XP an hour at its best spot (XP a kill times kills an hour). A * means the XP a kill is Classic's formula (an estimate) until you've killed one at this level. The three best are in blue.",
       level = "Highest level first.",
-      spot = "Most spawn points within 150 yd of its best spot first (QuestieDB): less running between kills. ? = QuestieDB doesn't know where it spawns.",
+      spot = "Most beasts within 150 yd of its best spot first (QuestieDB's spawn points, those closer than 25 yd taken as one beast): less running between kills. ? = QuestieDB doesn't know where it spawns.",
     })[key])
     frame.sorts[key] = b
     x = x + 72
@@ -325,7 +335,7 @@ local function Build()
 
   -- How far above your level
   local over = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  over:SetPoint("TOPLEFT", x + 12, -72)
+  over:SetPoint("TOPLEFT", x + 12, -86)
   frame.over = over
   local minus = SmallButton(frame, "-", 22)
   minus:SetPoint("LEFT", over, "RIGHT", 4, 0)
@@ -338,27 +348,27 @@ local function Build()
 
   frame.elites = Check(frame, "Rares and elites", "List rare and elite beasts too. Rares are one at a time with a long respawn; elites are slower to kill (their XP is doubled).",
     function() return ns.ListOptions().elites end, function(on) SetPref("elites", on) end)
-  if frame.elites then frame.elites:SetPoint("TOPLEFT", 16, -92) end
+  if frame.elites then frame.elites:SetPoint("TOPLEFT", 16, -106) end
   frame.unskinnable = Check(frame, "Ones I can't skin yet", "List beasts your Skinning is too low for (their skins aren't counted in the worth).",
     function() return ns.ListOptions().unskinnable end, function(on) SetPref("unskinnable", on) end)
-  if frame.unskinnable then frame.unskinnable:SetPoint("TOPLEFT", 140, -92) end
+  if frame.unskinnable then frame.unskinnable:SetPoint("TOPLEFT", 140, -106) end
 
   -- Column headings
   local function Head(text, right, width)
     local h = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     h:SetJustifyH("RIGHT")
     h:SetWidth(width)
-    h:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(right + 50), -98)
+    h:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(right + 50), -112)
     h:SetText(text)
     return h
   end
   Head("Spot", R_SPOT, COL_SPOT)
-  Head("XP", R_XP, COL_XP)
+  Head("XP/h", R_XP, COL_XP)
   Head("A kill", R_PROFIT, COL_PROFIT)
-  Head("Per round", R_ROUND, COL_ROUND)
+  Head("Per hour", R_ROUND, COL_ROUND)
 
   local inset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
-  inset:SetPoint("TOPLEFT", 10, -114)
+  inset:SetPoint("TOPLEFT", 10, -128)
   inset:SetPoint("BOTTOMRIGHT", -10, 34)
   local scroll = CreateFrame("ScrollFrame", nil, inset, "ScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 6, -6)
@@ -407,6 +417,22 @@ function ns.RefreshWindow()
   local skillText = skill == nil and "Skinning ?" or (skill == 0 and "no Skinning" or ("Skinning " .. skill))
   window.summary:SetText(string.format("Level %d · %s · beasts level %d to %d · %d listed", level, skillText, low, high, #list))
   window.prices:SetText(PricesLine() .. " · chances: Wowhead's Forever loot counts, then your own")
+  -- quests: how many listed beasts have one, or how far the reading has got
+  local Q = ns.Quests
+  local questText
+  if Q.Ready() then
+    local now, later = 0, 0
+    for _, r in ipairs(list) do
+      local m = Q.Mark(r.beast.npc)
+      if m == "now" then now = now + 1 elseif m == "later" then later = later + 1 end
+    end
+    questText = string.format("|TInterface\\GossipFrame\\AvailableQuestIcon:14|t quests: %d beasts here have one you can do now, %d later. Click the icon on a beast for its guide.", now, later)
+  elseif Q.total then
+    questText = string.format("Reading quests from QuestieDB: %d of %d...", Q.done or 0, Q.total)
+  else
+    questText = "Quests: waiting for QuestieDB."
+  end
+  window.quests:SetText(questText)
   window.over:SetText("Up to " .. opts.over .. " above you:")
   for key, b in pairs(window.sorts) do
     if key == opts.sort then b:LockHighlight() else b:UnlockHighlight() end
