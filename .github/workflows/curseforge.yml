@@ -42,7 +42,7 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           NOTES: ${{ github.event.release.body }}
           PRERELEASE: ${{ github.event.release.prerelease }}
-          PROJECT: "SET_ME"
+          PROJECT: "1841567"
           GAME_VERSION: "1.60.1"
           ADDON: "Skin to Win"
         run: |
