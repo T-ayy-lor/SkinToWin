@@ -33,7 +33,7 @@ end
 
 function ns.ListOptions()
   local p = Prefs()
-  return { sort = (p.sort and B.SORT_NAME[p.sort]) and p.sort or "hour", over = p.over or 3, elites = p.elites and true or false,
+  return { sort = (p.sort and B.SORT_NAME[p.sort]) and p.sort or "hour", over = p.over or 3, hours = p.hours or B.FARM_HOURS, elites = p.elites and true or false,
     unskinnable = p.unskinnable and true or false }
 end
 
@@ -92,7 +92,7 @@ local function PricesLine()
   local h = data and slug and data.houses and data.houses[slug]
   if h and h.updatedAt then
     local age = math.max(0, (time() - h.updatedAt) / 3600)
-    return "Prices: TradeSkillMaster, " .. (name or slug) .. ", " .. (age < 1 and "under an hour" or (math.floor(age + 0.5) .. " h")) .. " old"
+    return "Prices: lowest of TradeSkillMaster's (" .. (name or slug) .. ", " .. (age < 1 and "under an hour" or (math.floor(age + 0.5) .. " h")) .. " old), its sale price and your scans"
   end
   if type(Auctionator) == "table" then return "Prices: your Auctionator scans (no TSM data for this auction house)" end
   return "Prices: what vendors pay (no auction data)"
@@ -353,6 +353,20 @@ local function Build()
     function() return ns.ListOptions().unskinnable end, function(on) SetPref("unskinnable", on) end)
   if frame.unskinnable then frame.unskinnable:SetPoint("TOPLEFT", 140, -106) end
 
+  -- Hours you farm a day: how much of a slow seller the auction house takes from you each hour
+  local hours = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  hours:SetPoint("TOPLEFT", 330, -110)
+  frame.hours = hours
+  local hMinus = SmallButton(frame, "-", 22)
+  hMinus:SetPoint("LEFT", hours, "RIGHT", 4, 0)
+  hMinus:SetScript("OnClick", function() SetPref("hours", math.max(1, ns.ListOptions().hours - 1)) end)
+  local hPlus = SmallButton(frame, "+", 22)
+  hPlus:SetPoint("LEFT", hMinus, "RIGHT", 2, 0)
+  hPlus:SetScript("OnClick", function() SetPref("hours", math.min(12, ns.ListOptions().hours + 1)) end)
+  local hoursTip = "Some things sell slowly: your auction house buys only about 54 Scorpid Scales or 80 Tiger Meat a day. Per hour counts each at the auction price only up to half of what your house buys a day, spread over the hours you farm; the rest at what a vendor pays. Leather sells by the hundred and isn't held back."
+  Tip(hMinus, "Hours you farm a day", hoursTip)
+  Tip(hPlus, "Hours you farm a day", hoursTip)
+
   -- Column headings
   local function Head(text, right, width)
     local h = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
@@ -391,7 +405,7 @@ local function Build()
   local macro = SmallButton(frame, "Target macro", 110)
   macro:SetPoint("LEFT", go, "RIGHT", 4, 0)
   macro:SetScript("OnClick", function() ns.Macro.Pickup() end)
-  Tip(macro, "Skin Target macro", "Click, then click an empty action bar slot to put it there. It keeps a live enemy you've already targeted; otherwise it targets the nearest one of the beast you're hunting (the nearest live enemy if that's a corpse). Then it puts a skull over the target, sends your pet at it and starts your attack (Auto Shot for a hunter). It follows the beast you pick. It's in your character macros as \"Skin Target\".")
+  Tip(macro, "Skin Target macro", "Click, then click an empty action bar slot to put it there. It keeps a live enemy you've already targeted; otherwise it targets the beast you're hunting by name (from a corpse of it, the next one). Then it puts a skull over the target, sends your pet at it and starts your attack (Auto Shot for a hunter). It follows the beast you pick. It's in your character macros as \"Skin Target\".")
   local pins = SmallButton(frame, "Map pins", 90)
   pins:SetPoint("BOTTOMRIGHT", -12, 8)
   pins:SetScript("OnClick", function() ns.TogglePins() end)
@@ -434,6 +448,7 @@ function ns.RefreshWindow()
   end
   window.quests:SetText(questText)
   window.over:SetText("Up to " .. opts.over .. " above you:")
+  window.hours:SetText("Farm " .. opts.hours .. " h a day:")
   for key, b in pairs(window.sorts) do
     if key == opts.sort then b:LockHighlight() else b:UnlockHighlight() end
   end

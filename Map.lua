@@ -278,8 +278,14 @@ function ns.BeastTip(tip, b, place)
   tip:AddDoubleLine("A kill is worth about", ns.Coins(worth), 1, 0.82, 0, 1, 1, 1)
   local spot = B.Spot(b.npc)
   local kph, how = B.KillsPerHour(b, level, spot)
+  local hours = ns.ListOptions and ns.ListOptions().hours or B.FARM_HOURS
   if kph > 0 then
-    tip:AddDoubleLine("An hour at its best spot" .. (how.from == "yours" and "" or " (estimate)"), ns.Coins(worth * kph), 1, 0.82, 0, 1, 1, 1)
+    local hourWorth, held = B.HourWorth(lines, kph, hours)
+    tip:AddDoubleLine("An hour at its best spot" .. (how.from == "yours" and "" or " (estimate)"), ns.Coins(hourWorth), 1, 0.82, 0, 1, 1, 1)
+    for _, h in ipairs(held) do
+      tip:AddLine(string.format("%s: about %d an hour, but your auction house buys about %d a day: %d an hour count at its price (farming %d h a day), the rest at a vendor's.",
+        B.Item(h.item).name, math.floor(h.units + 0.5), math.floor(h.perDay + 0.5), math.floor(h.room + 0.5), hours), 1, 0.5, 0.25, true)
+    end
     local why
     if how.from == "yours" then
       why = string.format("About %d kills an hour: your own %d timed kills of it, %d s each.", math.floor(kph + 0.5), how.kills, math.floor(how.cycle + 0.5))

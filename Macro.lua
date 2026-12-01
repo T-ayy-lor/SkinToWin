@@ -1,6 +1,8 @@
 -- The "Skin Target" macro. A live enemy you've already targeted stays your target; otherwise (no target, a corpse,
--- a friend) it targets the nearest one of the beast you picked, and if that's a corpse (/targetexact takes dead
--- ones too) it drops it and takes the nearest live enemy (/targetenemy). Then a skull over the target, your pet
+-- a friend) it targets the beast you picked by name. /targetexact takes corpses too, so a corpse target is kept
+-- rather than cleared: targeting by name with a same-named unit targeted steps on to the next one, past it. (No
+-- /targetenemy fallback: 0.1.2's grabbed any enemy, the user: "the macro seems to target things that arent the
+-- targeted beast".) Then a skull over the target, your pet
 -- at it, and your own attack (M.AttackLine). /tm 8 sets the skull (only /tm !8 toggles); only a macro can set raid markers, the game refuses an addon's
 -- own call. Made only when you ask for it (the window's Target macro button, or /skin macro),
 -- then kept on the beast you pick, out of combat. No other macro, no key binds.
@@ -33,9 +35,8 @@ end
 function M.Body()
   local b = ns.Target and ns.Target()
   if not b then return nil end
-  return "/cleartarget [dead][help]\n/targetexact [noexists] " .. b.name
-    .. "\n/cleartarget [dead]\n/targetenemy [noexists]\n/tm [@target,harm,nodead] 8\n/petattack [@target,harm,nodead]\n"
-    .. M.AttackLine()
+  return "/cleartarget [help]\n/targetexact [noexists][dead] " .. b.name
+    .. "\n/tm [@target,harm,nodead] 8\n/petattack [@target,harm,nodead]\n" .. M.AttackLine()
 end
 
 local macrosLoaded = false

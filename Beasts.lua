@@ -35,6 +35,9 @@ B.RESPAWN = 300       -- seconds for a killed beast to come back (Classic's usua
 B.GROUNDS = 3
 B.AH_CUT = 0.05
 B.UNKNOWN_RATE = 0.5
+B.HOUSES = 8          -- TSM's region sales are for all of Forever's US auction houses (ruleset x faction)
+B.SHARE = 0.5         -- of what your auction house buys a day, what you'd sell yourself
+B.FARM_HOURS = 2      -- hours you farm a day, unless the window says otherwise
 
 ----------------------------------------------------------------------
 -- The data
@@ -76,8 +79,11 @@ function B.Item(item)
 end
 
 ----------------------------------------------------------------------
--- Prices: TradeSkillMaster's public data for your auction house (MarketData.lua), else Auctionator's
--- scans, else what a vendor pays. An auction price counts after the house's cut, and only as often as a
+-- Prices (2026-11-30, the user: "are you sure the ah prices are right??"; TSM's market value alone ran 10-45%
+-- above what things sell for): the auction price is the LOWEST of TSM's market value for your house, TSM's
+-- average sale price (what things actually sold for, region-wide) and your own Auctionator price when seen in
+-- the last B.SCAN_FRESH days (you sell by undercutting the cheapest listing); with no TSM data, your Auctionator
+-- price alone; else what a vendor pays. An auction price counts after the house's cut, and only as often as a
 -- posting sells (TSM's sale rate; B.UNKNOWN_RATE when not known): one is worth the vendor price plus that
 -- share of what the auction house pays more. Leathers sell 95% of postings and count nearly in full; a
 -- claw that sells 20% counts little over its vendor price.
@@ -114,16 +120,21 @@ end
 local priceCache = {}
 function B.ResetPrices() priceCache = {} end
 
+-- Your own Auctionator price (the lowest it saw) and how many days ago it saw it.
 local function Auctionator(item)
-  local api = type(Auctionator) == "table" and Auctionator.API and Auctionator.API.v1
+  local addon = _G.Auctionator -- (this function's own name hides the addon's: ask _G)
+  local api = type(addon) == "table" and addon.API and addon.API.v1
   if not (api and api.GetAuctionPriceByItemID) then return nil end
   local p = Try(api.GetAuctionPriceByItemID, "SkinToWin", item)
-  return type(p) == "number" and p > 0 and p or nil
+  if type(p) ~= "number" or p <= 0 then return nil end
+  local age = api.GetAuctionAgeByItemID and Try(api.GetAuctionAgeByItemID, "SkinToWin", item)
+  return p, type(age) == "number" and age or nil
 end
+B.SCAN_FRESH = 3 -- days: a scan of yours this recent counts as the lowest price now
 
 function B.Price(item)
   local c = priceCache[item]
-  if c then return c[1], c[2], c[3], c[4] end
+  if c then return c[1], c[2], c[3], c[4], c[5] end
   local it = B.Item(item)
   local vendor = it.sell or 0
   local data, house = ns.marketData, B.House()
@@ -132,9 +143,11 @@ function B.Price(item)
   local ri = data and data.region and data.region.items and data.region.items[item]
   local market = (hi and hi[1]) or (ri and ri[1])
   local from = market and "TSM" or nil
-  if not market then
-    market = Auctionator(item)
-    from = market and "Auctionator" or nil
+  local sold = ri and ri[3]
+  if market and sold and sold > 0 and sold < market then market = sold end
+  local scan, age = Auctionator(item)
+  if scan and (not market or (age and age <= B.SCAN_FRESH and scan < market)) then
+    market, from = scan, "Auctionator"
   end
   local rate = ri and ri[4] or nil
   local each, why, net = vendor, "vendor", market and market * (1 - B.AH_CUT) or nil
@@ -142,8 +155,38 @@ function B.Price(item)
     local p = math.min(1, math.max(0, rate or B.UNKNOWN_RATE))
     each, why = vendor + p * (net - vendor), from
   end
-  priceCache[item] = { each, why, rate, net }
-  return each, why, rate, net
+  -- what your auction house buys a day: TSM's region figure shared out over its houses
+  local perDay = ri and ri[5] and ri[5] / B.HOUSES or nil
+  priceCache[item] = { each, why, rate, net, perDay }
+  return each, why, rate, net, perDay
+end
+
+-- What an hour of farming is worth, when an item sells only so fast: of each auction-priced item, no more than
+-- B.SHARE of what your auction house buys a day counts at the auction price, spread over the hours you farm a
+-- day (2026-11-30, the user: "only about 54 scorpid skin sell a day, i don't think theyre the most profitable");
+-- the rest counts at the vendor's price. Leather sells by the hundred and is never held back; Scorpid Scale (54
+-- a day) and Tiger Meat (80) are.
+--   -> copper an hour, { { item, units (an hour), room (an hour at the AH price), perDay }, ... } held back
+function B.HourWorth(lines, kph, hours)
+  hours = math.max(1, hours or B.FARM_HOURS)
+  local total, held = 0, {}
+  for _, l in ipairs(lines) do
+    if l.counted then
+      local units = l.chance * kph
+      local each, from, _, _, perDay = B.Price(l.item)
+      local value = units * each
+      if from ~= "vendor" and perDay then
+        local room = perDay * B.SHARE / hours
+        if units > room then
+          local vendor = B.Item(l.item).sell or 0
+          value = room * each + (units - room) * vendor
+          held[#held + 1] = { item = l.item, units = units, room = room, perDay = perDay }
+        end
+      end
+      total = total + value
+    end
+  end
+  return total, held
 end
 
 ----------------------------------------------------------------------
@@ -580,7 +623,7 @@ function B.KillsPerHour(beast, level, spot)
   return kph, { from = from, cycle = cycle, walk = walk, cap = cap, capped = capped }
 end
 
--- opts: level, skill, over (levels above yours, default 3), elites (rares and elites), unskinnable (ones you can't skin yet),
+-- opts: level, skill, over (levels above yours, default 3), hours (you farm a day), elites (rares and elites), unskinnable (ones you can't skin yet),
 -- greys (ones that give no XP), sort
 function B.Rows(opts)
   opts = opts or {}
@@ -599,7 +642,7 @@ function B.Rows(opts)
       local spot = B.Spot(b.npc)
       local kph, how = B.KillsPerHour(b, level, spot)
       rows[#rows + 1] = { beast = b, worth = worth, lines = lines, xp = xp, xpFrom = xpFrom,
-        spawns = #B.Places(b.npc), spot = spot, kph = kph, how = how, hour = worth * kph, xpHour = xp * kph,
+        spawns = #B.Places(b.npc), spot = spot, kph = kph, how = how, hour = (B.HourWorth(lines, kph, opts.hours)), xpHour = xp * kph,
         canSkin = can }
     end
   end
