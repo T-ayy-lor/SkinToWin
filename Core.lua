@@ -9,7 +9,7 @@
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.2.1"
 
 local unpackSafe = unpack or table.unpack
 
@@ -88,11 +88,47 @@ function ns.Art(tex, atlas, slice, r, g, b, a)
       else
         pcall(tex.SetTextureSliceMargins, tex, slice, slice, slice, slice)
       end
+      -- some of the game's art is marked to repeat its middle instead of stretching it: always stretch
+      if tex.SetTextureSliceMode then pcall(tex.SetTextureSliceMode, tex, 0) end
     end
     return true
   end
   if r then tex:SetColorTexture(r, g, b, a) end
   return false
+end
+
+-- An end-capped bar from an atlas, drawn over `region` as three pieces with the art's own coordinates:
+-- left end, stretched middle, right end (`cap` = how many of the art's pixels an end takes; `height` =
+-- how tall it's drawn, so the ends keep their shape). The game's own slicing isn't used for it: the bar
+-- art (common-stat-bar-heavy-BG) is marked in the game's data to REPEAT its middle, and drew side by
+-- side and cut off instead of stretched (seen in game in Bag Ledger, 2026-12-01).
+function ns.Capped(owner, layer, region, atlas, cap, height, r, g, b, a)
+  local info = ns.AtlasInfo(atlas)
+  if not (info and info.file and (info.width or 0) > cap * 2 and (info.height or 0) > 0) then
+    local flat = owner:CreateTexture(nil, layer)
+    flat:SetAllPoints(region)
+    flat:SetColorTexture(r, g, b, a)
+    return false
+  end
+  local l, rt, t, bt = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+  local u = (rt - l) * cap / info.width
+  local w = cap * height / info.height
+  local left, mid, right = owner:CreateTexture(nil, layer), owner:CreateTexture(nil, layer), owner:CreateTexture(nil, layer)
+  left:SetTexture(info.file)
+  left:SetTexCoord(l, l + u, t, bt)
+  left:SetPoint("TOPLEFT", region, "TOPLEFT")
+  left:SetPoint("BOTTOMLEFT", region, "BOTTOMLEFT")
+  left:SetWidth(w)
+  right:SetTexture(info.file)
+  right:SetTexCoord(rt - u, rt, t, bt)
+  right:SetPoint("TOPRIGHT", region, "TOPRIGHT")
+  right:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT")
+  right:SetWidth(w)
+  mid:SetTexture(info.file)
+  mid:SetTexCoord(l + u, rt - u, t, bt)
+  mid:SetPoint("TOPLEFT", left, "TOPRIGHT")
+  mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+  return { left = left, mid = mid, right = right }
 end
 
 -- The atlas laid side by side over a `w` x `h` area whose top left is `left, top` on the frame (stone
