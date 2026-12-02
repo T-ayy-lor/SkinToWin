@@ -9,7 +9,7 @@
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.1"
+ns.VERSION = "0.2.2"
 
 local unpackSafe = unpack or table.unpack
 

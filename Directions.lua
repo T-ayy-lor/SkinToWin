@@ -91,6 +91,7 @@ end
 -- The way on foot as corners in world yards: { {x, y}, ... } from a to b.
 function D.WalkPath(c, ax, ay, bx, by)
   local pts = { { ax, ay } }
+  local FDJ = _G.ForeverDungeonJournal_NS or _G.FDJ -- the journal sets no FDJ global
   if type(FDJ) == "table" and type(FDJ.WalkNetAim) == "function" then
     local memo = {}
     local px, py = ax, ay

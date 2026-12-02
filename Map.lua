@@ -19,7 +19,9 @@ ns.ICON = [[Interface\Icons\INV_Misc_Pelt_Wolf_01]]
 ns.SPOT_ICON = [[Interface\Icons\Ability_Hunter_BeastTracking]]
 
 local function HasTomTom() return type(TomTom) == "table" and type(TomTom.AddWaypoint) == "function" end
-local function HasJournal() return type(FDJ) == "table" and type(FDJ.FollowWaypoint) == "function" end
+-- ForeverDungeonJournal's namespace: the journal sets no FDJ global, only _G.ForeverDungeonJournal_NS.
+local function Journal() return _G.ForeverDungeonJournal_NS or _G.FDJ end
+local function HasJournal() local FDJ = Journal() return type(FDJ) == "table" and type(FDJ.FollowWaypoint) == "function" end
 local function Pins() return LibStub and LibStub("HereBeDragons-Pins-2.0", true) end
 local Say = ns.Print
 
@@ -131,7 +133,7 @@ function ns.ClearArrow()
     pcall(TomTom.RemoveWaypoint, TomTom, arrow.uid)
   end
   arrow = nil
-  if journalId and HasJournal() then pcall(FDJ.FollowWaypoint, SOURCE, nil) end
+  if journalId and HasJournal() then pcall(Journal().FollowWaypoint, SOURCE, nil) end
   journalId = nil
 end
 
@@ -158,7 +160,7 @@ function ns.PointAt(id, place, text)
   end
   ns.ClearArrow()
   if HasJournal() then
-    local ok = pcall(FDJ.FollowWaypoint, SOURCE, { mapID = place.map, x = place.x / 100, y = place.y / 100,
+    local ok = pcall(Journal().FollowWaypoint, SOURCE, { mapID = place.map, x = place.x / 100, y = place.y / 100,
       label = text }, text, false, nil, true)
     if ok then
       journalId = id
