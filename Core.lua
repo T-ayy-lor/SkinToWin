@@ -9,7 +9,7 @@
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.3"
+ns.VERSION = "0.2.0"
 
 local unpackSafe = unpack or table.unpack
 
@@ -46,6 +46,142 @@ function ns.Money(copper)
   if s > 0 then parts[#parts + 1] = s .. "s" end
   if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
   return table.concat(parts, " ")
+end
+
+----------------------------------------------------------------------
+-- Forever's own interface art, named here and drawn by the game (nothing copied): atlas element names,
+-- the same pieces Bag Ledger uses. Each falls back to a plain color when the client lacks it.
+----------------------------------------------------------------------
+
+ns.ART = {
+  stone = "bank-frame-background",           -- the bank's stone, tiled behind a window
+  inset = "common-insideframe",              -- the bronze frame round a sheet
+  head = "ui-stables-subheader-bg",          -- the band behind headings
+  row = "common-button-list-small",
+  rowOn = "common-button-list-small-selected",
+  slot = "bank-frame-item-slotframe-c60",    -- round an icon
+  tab = "common-internaltab",
+  tabHover = "common-internaltab-hover",     -- drawn over the tab
+  tabOn = "common-internaltab-selected",     -- drawn over the tab
+  divider = "bank-divider-c60",
+  barBack = "common-stat-bar-heavy-BG",
+  barWhite = "common-stat-bar-white",
+  barGreen = "common-stat-bar-green",
+  sort = "auctionhouse-ui-sortarrow",
+}
+
+function ns.AtlasInfo(atlas)
+  if not (C_Texture and C_Texture.GetAtlasInfo) then return nil end
+  local info = ns.Try(C_Texture.GetAtlasInfo, atlas)
+  return type(info) == "table" and info or nil
+end
+
+-- The atlas on a texture; `slice` keeps that many pixels of the art's edges unstretched at any size (one
+-- number, or { left, top, right, bottom }). An atlas the client doesn't have draws nothing, so it's checked
+-- first and the color goes in its place.
+function ns.Art(tex, atlas, slice, r, g, b, a)
+  local known = ns.AtlasInfo(atlas) ~= nil or not (C_Texture and C_Texture.GetAtlasInfo)
+  if known and pcall(tex.SetAtlas, tex, atlas) then
+    if slice and tex.SetTextureSliceMargins then
+      if type(slice) == "table" then
+        pcall(tex.SetTextureSliceMargins, tex, slice[1], slice[2], slice[3], slice[4])
+      else
+        pcall(tex.SetTextureSliceMargins, tex, slice, slice, slice, slice)
+      end
+    end
+    return true
+  end
+  if r then tex:SetColorTexture(r, g, b, a) end
+  return false
+end
+
+-- The atlas laid side by side over a `w` x `h` area whose top left is `left, top` on the frame (stone
+-- looks wrong stretched); the last tile of a row or column is cut to fit. Call again when the size changes.
+function ns.Tile(frame, atlas, left, top, w, h)
+  if type(rawget(frame, "tiles")) ~= "table" then frame.tiles = {} end
+  local tiles, used = frame.tiles, 0
+  local function Next()
+    used = used + 1
+    local t = tiles[used]
+    if not t then
+      t = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+      tiles[used] = t
+    end
+    t:ClearAllPoints()
+    t:Show()
+    return t
+  end
+  local info = ns.AtlasInfo(atlas)
+  if not (info and info.file and (info.width or 0) > 0 and (info.height or 0) > 0) then
+    local flat = Next()
+    flat:SetPoint("TOPLEFT", left, -top)
+    flat:SetSize(w, h)
+    flat:SetColorTexture(0.07, 0.06, 0.05, 1)
+  else
+    local l, r, t0, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+    local y = 0
+    while y < h - 0.5 do
+      local th = math.min(info.height, h - y)
+      local x = 0
+      while x < w - 0.5 do
+        local tw = math.min(info.width, w - x)
+        local t = Next()
+        t:SetPoint("TOPLEFT", left + x, -(top + y))
+        t:SetSize(tw, th)
+        t:SetTexture(info.file)
+        t:SetTexCoord(l, l + (r - l) * tw / info.width, t0, t0 + (b - t0) * th / info.height)
+        x = x + info.width
+      end
+      y = y + info.height
+    end
+  end
+  for i = used + 1, #tiles do tiles[i]:Hide() end
+end
+
+-- A window's stone, kept filling it as it's resized.
+function ns.Stone(frame)
+  local function Lay()
+    ns.Tile(frame, ns.ART.stone, 3, 22, (frame:GetWidth() or 300) - 6, (frame:GetHeight() or 300) - 25)
+  end
+  Lay()
+  frame:HookScript("OnSizeChanged", function() ns.Run("stone", Lay) end)
+end
+
+-- A sheet: a dark ground with Forever's bronze frame drawn over its edge (above what's put in it).
+-- The caller places it.
+function ns.Sheet(parent)
+  local sheet = CreateFrame("Frame", nil, parent)
+  local dark = sheet:CreateTexture(nil, "BACKGROUND", nil, -6)
+  dark:SetPoint("TOPLEFT", 3, -3)
+  dark:SetPoint("BOTTOMRIGHT", -3, 3)
+  dark:SetColorTexture(0.03, 0.025, 0.02, 0.72)
+  local edge = CreateFrame("Frame", nil, sheet)
+  edge:SetAllPoints()
+  if edge.SetFrameLevel and sheet.GetFrameLevel then edge:SetFrameLevel((sheet:GetFrameLevel() or 1) + 40) end
+  local border = edge:CreateTexture(nil, "OVERLAY")
+  border:SetAllPoints()
+  ns.Art(border, ns.ART.inset, 26)
+  return sheet
+end
+
+-- A heading band: a texture the caller places.
+function ns.Band(parent, layer)
+  local band = parent:CreateTexture(nil, layer or "BACKGROUND")
+  ns.Art(band, ns.ART.head, nil, 0.16, 0.12, 0.08, 0.9)
+  return band
+end
+
+-- An icon in Forever's slot frame.
+function ns.SlotIcon(parent, size)
+  local icon = parent:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(size, size)
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local slot = parent:CreateTexture(nil, "OVERLAY")
+  slot:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
+  slot:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
+  ns.Art(slot, ns.ART.slot)
+  icon.slot = slot
+  return icon
 end
 
 ----------------------------------------------------------------------

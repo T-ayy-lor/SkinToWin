@@ -4,26 +4,24 @@ An addon for **World of Warcraft: Forever** for anyone who likes to kill and ski
 
 ## Usage
 
-Click the minimap button or type `/skin` to open the list. It shows every skinnable beast from the lowest level that still gives you XP up to 3 levels above you (the `-` and `+` buttons change how far above).
+Click the minimap button or type `/skin` to open the list. It shows every skinnable beast from the lowest level that still gives you XP up to 3 levels above you, one line each, in WoW Forever's own interface art:
 
-Each row shows:
+- **Beast**, **Level** (colored against yours) and **Zone**.
+- **Skins**: its likeliest skin and the chance a corpse gives it (in red, the Skinning it needs when yours is too low).
+- **Gold** an hour at its best spot: a kill's worth (every skin and drop at its chance, priced at your auction house after the cut, and only as often as it actually sells, or at the vendor, whichever pays more; no world drops) times the kills you'd likely make in an hour.
+- **XP** an hour at its best spot.
 
-- **Per hour**: gold an hour at the beast's best spot, a kill's worth times the kills you'd likely make in an hour. This is the default ranking.
-- **A kill**: every skin and every drop at its chance, priced at your auction house (after the cut, and only as often as it actually sells) or at the vendor, whichever pays more. World drops (gear, recipes, bags, potions) aren't counted.
-- **XP/h**: XP an hour at its best spot.
-- **Spot**: how many of the beast stand within 150 yards of its best spot.
+Click a column heading to sort by it; click again to turn it round. The three best for gold an hour are in gold (for XP, when you sort by XP). The beast you're hunting stays on top. The **With quests** tab shows only the beasts that have a quest for you. Under the list: your Skinning and your level, as bars. Drag the window's corner to make it taller.
 
-Some things sell slowly: an auction house may buy only a few dozen of a scale or a meat a day. Per hour counts each item at the auction price only up to half of what your auction house buys a day, spread over the hours you farm (the "Farm N h a day" setting, 2 by default); the rest counts at what a vendor pays. Leather sells by the hundreds and is never held back.
+The **Options** tab holds the settings: rares and elites, beasts your Skinning is too low for, how many levels above you, and how many hours a day you farm. Some things sell slowly: an auction house may buy only a few dozen of a scale or a meat a day, so gold an hour counts each item at the auction price only up to half of what your auction house buys a day, spread over the hours you farm (2 by default); the rest counts at what a vendor pays. Leather sells by the hundreds and is never held back.
 
-Kills an hour start as an estimate: about 30 seconds to kill, loot and skin a beast your level (longer for higher levels), plus the walk to the next one, and never more than the spot's beasts can respawn. Once you've killed a few, the addon uses your own pace instead. A **~** marks an estimate.
-
-The top three per hour and per kill are gold; the top three for XP an hour are blue. You can rank by any of them, or by level. Rares, elites and beasts your Skinning is too low for are hidden unless you tick them.
+Kills an hour start as an estimate: about 30 seconds to kill, loot and skin a beast your level (longer for higher levels), plus the walk to the next one, and never more than the spot's beasts can respawn. Once you've killed a few, the addon uses your own pace instead. Hover the count of beasts above the list for where the numbers come from.
 
 Hover a beast for the full breakdown: each item's chance and price, the Skinning it needs, where its best spot is and the way there.
 
 **Click a beast to hunt it.** Its spawn points and its three best spots go on your world map and minimap (OpenMap too). Shift-click it, or press "Arrow to spot", for an arrow there. The "Target macro" button makes a "Skin Target" macro: it keeps a live enemy you've already targeted, otherwise it targets the beast you're hunting by name (with a corpse of it targeted, the next one). Then it puts a skull over the target, sends your pet at it and starts your own attack (Auto Shot for a hunter, melee otherwise).
 
-**Quests:** a beast with a quest you can still do for it has the yellow quest-giver **!** on its icon: full yellow when you can pick it up now (or have it), grey when you need a level or an earlier quest first. A line under the header counts them. Click the ! for a step-by-step guide beside the list: earlier quests in the chain, picking it up, the kills, handing in. Steps tick themselves off, and a click on one points the arrow there.
+**Quests:** a beast with a quest you can still do for it has the yellow quest-giver **!** at the start of its line: full yellow when you can pick it up now (or have it), grey when you need a level or an earlier quest first. Click the ! for a guide beside the list: its quests, then numbered steps for the one you pick (earlier quests in the chain, picking it up, the kills, handing in). Steps tick themselves off, the one to do now is lit, and a click on one points the arrow there.
 
 **Your own numbers:** the addon notes the beasts you kill, loot and skin, the XP they give, and how long you take from one kill to the next. After 10 timed kills it uses your own pace; after 30 kills or skins of a beast, its chances come from your own kills instead of the built-in data, and its XP from what you actually got.
 

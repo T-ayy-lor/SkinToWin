@@ -194,26 +194,28 @@ end
 ----------------------------------------------------------------------
 
 local SKINNING = 393
-local lastSkill
+local lastSkill, lastMax
 
+-- Your Skinning skill (0 without it, nil when not known yet), and second the most your rank allows.
 function B.Skinning()
   if B.skillForTests ~= nil then return B.skillForTests or nil end
-  if not (GetProfessions and GetProfessionInfo) then return lastSkill end
+  if not (GetProfessions and GetProfessionInfo) then return lastSkill, lastMax end
   local found = { Try(GetProfessions) }
   local any = false
   for i = 1, 6 do
     local index = found[i]
     if index then
       any = true
-      local name, _, rank, _, _, _, line = Try(GetProfessionInfo, index)
+      local name, _, rank, max, _, _, line = Try(GetProfessionInfo, index)
       if line == SKINNING or name == "Skinning" then
         lastSkill = tonumber(rank) or lastSkill
-        return lastSkill
+        lastMax = tonumber(max) or lastMax
+        return lastSkill, lastMax
       end
     end
   end
-  if any then lastSkill = 0 end
-  return lastSkill
+  if any then lastSkill, lastMax = 0, nil end
+  return lastSkill, lastMax
 end
 
 -- Classic's rule: level x 5 from level 20 up, (level - 10) x 10 below.
