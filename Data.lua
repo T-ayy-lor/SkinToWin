@@ -1,6 +1,6 @@
 -- Every skinnable beast in WoW Forever. Written by `python3 _tools/skinning_data.py`. Don't edit it.
 -- Chances: Wowhead's WoW Forever database (players' own loot counts, item pages' "Skinned from" and
--- "Dropped by" lists). Items, zones and families: the game's own data tables (build 1.60.1.71091).
+-- "Dropped by" lists). Items, zones and families: the game's own data tables (build 1.60.1.71309).
 --   ns.BEASTS[npc] = { name, min level, max level, classification (0 normal, 1 elite, 2 rare elite, 3 boss,
 --     4 rare), family, zones (area ids), skins on record, { [item] = chance a skin }, kills on record,
 --     { [item] = chance a kill } }
@@ -911,11 +911,9 @@ ns.BEASTS = {
   [255174]={"Blind Screecher",41,42,0,24,{16651},823,{[4304]=0.479,[4234]=0.446,[4235]=0.033,[8169]=0.029,[249428]=0.013},1119,{[5637]=0.167,[11394]=0.148,[8146]=0.138,[11393]=0.134}},
   [255851]={"Mature Paletusk",38,39,0,5,{16591},11062,{[4234]=0.757,[4304]=0.202,[4235]=0.029,[249428]=0.013},13509,{[769]=0.456,[3403]=0.316}},
   [255887]={"Slydris",6,6,2,319,{16593},102,{[2934]=0.598},0,{}},
-  [255901]={"Sand Crawler",36,37,0,8,{16591},3845,{[4234]=0.766,[4304]=0.194,[4235]=0.029},16677,{[12206]=0.307}},
   [256028]={"The Lost One",6,6,2,0,{16593},97,{[2934]=0.701},0,{}},
   [256092]={"Shadowgale Shriekling",10,11,0,26,{16593},23796,{[2934]=0.602,[2318]=0.398},43203,{[5635]=0.031}},
   [256492]={"Fernfeather",10,10,4,12,{16593},87,{[2934]=0.506},0,{}},
-  [256807]={"Shore Crawler",39,40,0,8,{16591},4587,{[4234]=0.756,[4304]=0.200,[4235]=0.030},18709,{[12206]=0.298}},
   [256809]={"Predatory Hyjal Stag",57,58,0,0,{616},1136,{[8170]=0.465,[248825]=0.463,[8171]=0.033,[248824]=0.021,[249428]=0.018},1389,{[5471]=0.584,[5120]=0.327}},
   [257017]={"Twilight Worg",37,38,0,1,{16591},3118,{[4234]=0.771,[4304]=0.191,[4235]=0.028},3647,{[4583]=0.266}},
   [258331]={"Young Paletusk",36,37,0,5,{16591},2004,{[4234]=0.744,[4304]=0.222,[4235]=0.023},2404,{[3403]=0.396}},

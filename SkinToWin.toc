@@ -1,12 +1,12 @@
 ## Interface: 16001
 ## Title: Skin to Win
-## Notes: Every skinnable beast in your level range, ranked by what a kill is worth (skins, meat and everything else it drops, no world BoEs) and the XP it gives. Pick one to put its spawns and best spots on the map.
-## Version: 0.2.2
+## Notes: Every skinning area in the game, at every level, with how many of each leather, hide and scale they give an hour, every skinnable enemy there counted. Rank them by any skin. Pick an area to put it on the map.
+## Version: 0.3.0
 ## IconTexture: Interface\Icons\INV_Misc_Pelt_Wolf_01
 ## SavedVariables: SkinToWinDB
 ## RequiredDeps: QuestieDB
 ## OptionalDeps: Questie, TomTom, ForeverDungeonJournal, OpenMap, Auctionator, Logbook, Quartermaster, AgilityCookbook, LibraryBooks, ArrowVendors
-## X-Credits: Loot and skinning chances from Wowhead's WoW Forever database. Pricing data from TradeSkillMaster. Spawn points from QuestieDB's data, read in game (never copied). Map pins by HereBeDragons (BSD).
+## X-Credits: Skinning chances from Wowhead's WoW Forever database. Spawn points from QuestieDB's data, read in game (never copied). Map pins by HereBeDragons (BSD).
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
@@ -16,13 +16,10 @@ Libs\HereBeDragons-Pins-2.0.lua
 PinGuard.lua
 Core.lua
 Data.lua
-MarketData.lua
 Route.lua
 Directions.lua
 Beasts.lua
 Record.lua
-Quests.lua
 Macro.lua
 Map.lua
-QuestGuide.lua
 UI.lua

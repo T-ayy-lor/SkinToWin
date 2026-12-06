@@ -1,4 +1,4 @@
--- Skin to Win: every skinnable beast within your level range, ranked by what a kill is worth
+-- Skin to Win: every skinning area in the game, at every level, by how many of each skin it gives an hour
 -- (skins and everything else it drops, no world BoEs) and the XP it gives; the one you pick goes on the
 -- map. This file: small helpers, the saved data, events.
 --
@@ -9,7 +9,7 @@
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.2"
+ns.VERSION = "0.3.0"
 
 local unpackSafe = unpack or table.unpack
 

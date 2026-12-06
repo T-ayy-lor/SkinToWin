@@ -3,7 +3,9 @@
 -- on record, the list uses your numbers instead of Wowhead's.
 --
 --   SkinToWinDB.kills[npc] = { name, kills, looted, skinned, loot = { [item] = n },
---     skin = { [item] = n }, xp = { [your level] = { total, kills } }, pace = { seconds, gaps } }
+--     skin = { [item] = n }, xp = { [your level] = { total, kills } }, pace = { seconds, gaps },
+--     skinnable = true (a corpse's tooltip said "Skinnable"), bare = n (corpses you looted empty whose
+--     tooltip didn't) }
 --   SkinToWinDB.pace = { seconds, gaps }: your time from one kill to the next, all beasts together
 --
 -- No world BoEs are recorded: armor, weapons, recipes, quest items and anything green or better from a
@@ -131,11 +133,79 @@ end
 
 local lastNpcByName = {}
 
+----------------------------------------------------------------------
+-- Skinnable or not, as the game says it (2026-12-05, the user: "SAND CRAWLERS ARENT SKINNABLE"; Wowhead's
+-- Forever pages listed them skinned thousands of times). Once a corpse's loot is gone, the game puts
+-- "Skinnable" in its tooltip if it can be skinned. A corpse you looted, with nothing left on it and no such
+-- line, is bare; B.Unskinnable leaves an enemy out after B.BARE_MIN bare corpses and no skin ever.
+-- Corpses you skinned (the line goes) and ones you didn't loot yourself (someone else's loot may still be
+-- on them) are never counted.
+----------------------------------------------------------------------
+
+local checked = {}
+
+local function SkinWords()
+  local words = {}
+  for _, key in ipairs({ "UNIT_SKINNABLE_LEATHER", "UNIT_SKINNABLE_HERB", "UNIT_SKINNABLE_ROCK", "UNIT_SKINNABLE_BOLTS" }) do
+    local w = _G[key]
+    if type(w) == "string" and w ~= "" then words[w] = true end
+  end
+  words["Skinnable"] = true
+  return words
+end
+
+local function TipLines(unit)
+  local lines = {}
+  local data = C_TooltipInfo and C_TooltipInfo.GetUnit and Try(C_TooltipInfo.GetUnit, unit)
+  if type(data) == "table" and type(data.lines) == "table" then
+    for _, l in ipairs(data.lines) do
+      if type(l) == "table" and ns.Plain(l.leftText) then lines[#lines + 1] = l.leftText end
+    end
+    return lines
+  end
+  if unit ~= "mouseover" or not (GameTooltip and GameTooltip.NumLines) then return nil end
+  for i = 1, (Try(GameTooltip.NumLines, GameTooltip) or 0) do
+    local fs = _G["GameTooltipTextLeft" .. i]
+    local text = fs and fs.GetText and Try(fs.GetText, fs)
+    if ns.Plain(text) and type(text) == "string" then lines[#lines + 1] = text end
+  end
+  return lines
+end
+
+function Rec.CheckCorpse(unit)
+  local guid = Try(UnitGUID, unit)
+  local npc = NpcOf(guid)
+  if not npc or checked[guid] or not ns.Beasts.Get(npc) then return end
+  if not Try(UnitIsDead, unit) or seenSkin[guid] then return end
+  local lines = TipLines(unit)
+  if not lines or #lines == 0 then return end
+  local words, skinnable = SkinWords(), false
+  for _, text in ipairs(lines) do
+    if words[text] then skinnable = true end
+  end
+  local k
+  if skinnable then
+    checked[guid] = true
+    k = Entry(npc)
+    if k.skinnable then return end
+    k.skinnable = true
+  else
+    if not seenLoot[guid] then return end
+    local hasLoot = CanLootUnit and Try(CanLootUnit, guid)
+    if hasLoot ~= false then return end
+    checked[guid] = true
+    k = Entry(npc)
+    k.bare = (k.bare or 0) + 1
+  end
+  if ns.Changed then ns.Changed("record") end
+end
+
 -- Whoever you target or point at, so an XP message's name finds the right beast.
 function Rec.Notice(unit)
   local npc = NpcOf(Try(UnitGUID, unit))
   local name = Try(UnitName, unit)
   if npc and ns.Plain(name) and ns.Beasts.Get(npc) then lastNpcByName[name] = npc end
+  if npc then Rec.CheckCorpse(unit) end
 end
 
 local function NpcByName(name)
@@ -161,10 +231,18 @@ function Rec.ParseXP(text)
   return name, math.max(0, xp)
 end
 
--- Your pace: the time from one kill to the next, when it's under Rec.PACE_GAP (longer is a break, a trip
--- or a fight elsewhere). Kept for all beasts together (SkinToWinDB.pace = { seconds, gaps }) and, when both
--- kills were the same beast, for that beast (kills[npc].pace).
+-- Your pace: the time from one kill to the next. Each gap of up to Rec.BREAK seconds goes into a count by
+-- whole seconds (SkinToWinDB.gaps[sec] = n, and kills[npc].gaps when both kills were the same beast), so
+-- the list can use your typical gap, not the average (2026-12-05, the user: "i feel like ur underestimating
+-- my damage": the average of gaps up to 3 minutes counted every drink, run back and trip as a slow kill).
+-- Longer gaps are breaks. The old sums (SkinToWinDB.pace = { seconds, gaps }, kills[npc].pace, gaps up to
+-- Rec.PACE_GAP) are still kept: they stand in until Beasts.lua has B.PACE_MIN gaps of the new kind.
 Rec.PACE_GAP = 180
+Rec.BREAK = 90
+local function Count(t, gap)
+  local sec = math.max(1, math.floor(gap + 0.5))
+  t[sec] = (t[sec] or 0) + 1
+end
 local lastKillAt, lastKillNpc
 
 function Rec.OnXP(text)
@@ -183,6 +261,14 @@ function Rec.OnXP(text)
     if lastKillNpc == npc then
       k.pace = type(k.pace) == "table" and k.pace or { 0, 0 }
       k.pace[1], k.pace[2] = k.pace[1] + gap, k.pace[2] + 1
+    end
+    if gap <= Rec.BREAK then
+      ns.db.gaps = type(ns.db.gaps) == "table" and ns.db.gaps or {}
+      Count(ns.db.gaps, gap)
+      if lastKillNpc == npc then
+        k.gaps = type(k.gaps) == "table" and k.gaps or {}
+        Count(k.gaps, gap)
+      end
     end
   end
   lastKillAt, lastKillNpc = now, npc
